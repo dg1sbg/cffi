@@ -33,7 +33,7 @@
 ;; When installed through Mac Ports, libffi include files
 ;; will be found in /opt/local/include.
 #+darwin
-(cc-flags "-I/opt/local/include/")
+#.(if cffi::*libffi-cc-flags* '(cc-flags) '(cc-flags "-I/opt/local/include/"))
 
 #+openbsd
 (cc-flags "-I/usr/local/include")
@@ -41,10 +41,14 @@
 #+freebsd
 (cc-flags "-I/usr/local/include")
 
-(pkg-config-cflags "libffi" :optional t)
+;; set by a pinning loader: these headers alone, appended unsplit since their path may hold spaces
+#.(if cffi::*libffi-cc-flags*
+      (progn (setf cffi-toolchain:*cc-flags* (append cffi-toolchain:*cc-flags* cffi::*libffi-cc-flags*))
+             '(c ""))
+      '(pkg-config-cflags "libffi" :optional t))
 
 #+darwin
-(include "ffi/ffi.h")
+#.(if cffi::*libffi-cc-flags* '(include "ffi.h") '(include "ffi/ffi.h"))
 #-darwin
 (include "ffi.h")
 

@@ -228,6 +228,7 @@
 
    ;; Foreign library operations.
    #:*foreign-library-directories*
+   #:*foreign-library-resolver*
    #:*darwin-framework-directories*
    #:foreign-library
    #:foreign-library-load-state

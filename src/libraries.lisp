@@ -49,6 +49,12 @@
   '()
   "List onto which user-defined library paths can be pushed.")
 
+(defvar *foreign-library-resolver* nil
+  "NIL, or a function of a library's name and platform spec returning the pathname to load in its place, or NIL.")
+
+(defvar *libffi-cc-flags* nil
+  "NIL, or the C compiler flags that alone locate libffi's headers when cffi-libffi is groveled.")
+
 (defun mini-eval (form)
   "Simple EVAL-like function to evaluate the elements of
 *FOREIGN-LIBRARY-DIRECTORIES* and *DARWIN-FRAMEWORK-DIRECTORIES*."
@@ -280,6 +286,14 @@ ourselves."
               (report-simple-error name error)))
           (report-simple-error name error))))))
 
+(defun load-resolved-foreign-library (name path)
+  "Load exactly PATH, which a resolver chose, with no search fallback."
+  (handler-case
+      (values (%load-foreign-library name (native-namestring path))
+              (pathname path))
+    (simple-error (error)
+      (report-simple-error name error))))
+
 (defun try-foreign-library-alternatives (name library-list &optional search-path)
   "Goes through a list of alternatives and only signals an error when
 none of alternatives were successfully loaded."
@@ -336,8 +350,12 @@ This will need to be extended as we test on more OSes."
                ((foreign-library-spec lib)
                 (with-slots (handle pathname) lib
                   (setf (values handle pathname)
-                        (load-foreign-library-helper
-                         name spec (foreign-library-search-path lib)))
+                        (let ((resolved (and *foreign-library-resolver*
+                                             (funcall *foreign-library-resolver* name spec))))
+                          (if resolved
+                              (load-resolved-foreign-library name resolved)
+                              (load-foreign-library-helper
+                               name spec (foreign-library-search-path lib)))))
                   (setf (foreign-library-load-state lib) :external)))))
            lib))
     (etypecase library
